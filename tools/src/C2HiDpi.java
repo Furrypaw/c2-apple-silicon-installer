@@ -39,6 +39,8 @@ public final class C2HiDpi {
 
     private static native float nativeScale(boolean hidpi);
 
+    private static native void nativeLockAspect(float heightOverWidth);
+
     private static native float nativeMouseScaleX();
 
     private static native float nativeMouseScaleY();
@@ -154,6 +156,10 @@ public final class C2HiDpi {
         float s;
         try {
             s = nativeScale(hidpi);
+            if (C2WindowResize.enabled()) {
+                // Keep the resizable window at the game's aspect (FE_76.field826 = height / width).
+                nativeLockAspect(FE_76.field826);
+            }
         } catch (Throwable t) {
             s = 1.0f;
         }

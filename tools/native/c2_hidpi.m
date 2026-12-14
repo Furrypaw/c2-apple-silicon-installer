@@ -19,6 +19,15 @@
 // display-mode units, so the ratio (display mode / window points) is kept for
 // Java to scale incoming mouse positions.
 //
+// Resize safety: LWJGL's view observes NSViewGlobalFrameDidChangeNotification
+// (-_surfaceNeedsUpdate:) and calls -[NSOpenGLContext update] right away on
+// the main thread, while the game thread may be drawing with the same
+// context. During a live window resize that swaps the drawable mid-frame and
+// crashes inside AppleMetalOpenGLRenderer. LWJGL already updates the context
+// once per frame from the game thread (nUpdate, run synchronously on the main
+// thread), so the notification handler is replaced with a no-op when this
+// library loads.
+//
 // Build:
 //   clang -dynamiclib -arch arm64 -O2 -mmacosx-version-min=11.0 -fobjc-arc \
 //     -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" \
@@ -29,6 +38,7 @@
 #import <Cocoa/Cocoa.h>
 #import <OpenGL/OpenGL.h>
 #import <jni.h>
+#import <objc/runtime.h>
 #include <math.h>
 
 // Fixed backing size we installed on top of LWJGL's fullscreen size, so we
@@ -198,4 +208,60 @@ JNIEXPORT jfloat JNICALL Java_C2HiDpi_nativeMouseScaleX(JNIEnv *env, jclass cls)
 
 JNIEXPORT jfloat JNICALL Java_C2HiDpi_nativeMouseScaleY(JNIEnv *env, jclass cls) {
     return mouseScaleY;
+}
+
+static void surfaceNeedsUpdateNoop(id self, SEL _cmd, NSNotification *notification) {
+    // Deliberately empty: see "Resize safety" at the top of this file.
+}
+
+__attribute__((constructor))
+static void installResizeSafety(void) {
+    Class view = objc_getClass("MacOSXOpenGLView");
+    Method method = view == Nil ? NULL : class_getInstanceMethod(view, NSSelectorFromString(@"_surfaceNeedsUpdate:"));
+    if (method != NULL) {
+        method_setImplementation(method, (IMP) surfaceNeedsUpdateNoop);
+    } else {
+        fprintf(stderr, "[C2 patch] Resize safety unavailable: LWJGL view not found\n");
+    }
+}
+
+// Window whose aspect ratio was last locked (compared by address only).
+static void *lockedWindow;
+static float lockedRatio;
+
+// Keeps a resizable game window at the game's drawing aspect ratio
+// (height / width), so resizing never adds letterbox bars. Snaps the current
+// size once (keeping the top-left corner) and constrains later live resizes.
+// Cheap when nothing changed; skipped in fullscreen and for fixed windows.
+JNIEXPORT void JNICALL Java_C2HiDpi_nativeLockAspect(JNIEnv *env, jclass cls, jfloat ratio) {
+    NSOpenGLContext *ctx = [NSOpenGLContext currentContext];
+    NSWindow *window = ctx == nil ? nil : [[ctx view] window];
+    if (window == nil || ratio <= 0.0f) {
+        return;
+    }
+    if ((__bridge void *) window == lockedWindow && ratio == lockedRatio) {
+        return;
+    }
+    CGLContextObj cgl = [ctx CGLContextObj];
+    GLint fixedSize = 0;
+    if (cgl != NULL && CGLIsEnabled(cgl, kCGLCESurfaceBackingSize, &fixedSize) == kCGLNoError && fixedSize) {
+        return;
+    }
+    lockedWindow = (__bridge void *) window;
+    lockedRatio = ratio;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (([window styleMask] & NSWindowStyleMaskResizable) == 0) {
+            return;
+        }
+        [window setContentAspectRatio:NSMakeSize(1000.0, 1000.0 * ratio)];
+        NSRect frame = [window frame];
+        NSRect content = [window contentRectForFrameRect:frame];
+        CGFloat height = round(content.size.width * ratio);
+        if (fabs(height - content.size.height) >= 1.0) {
+            content.size.height = height;
+            NSRect snapped = [window frameRectForContentRect:content];
+            snapped.origin.y = NSMaxY(frame) - snapped.size.height;
+            [window setFrame:snapped display:YES];
+        }
+    });
 }

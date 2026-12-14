@@ -17,6 +17,7 @@ public final class C2DisplaySettings {
             windowSize = defaultWindowSize;
         }
         windowSize = clamp(windowSize, 320, 2400);
+        C2WindowResize.useWidescreenLayout(fullscreen);
         return display.method452(fullscreen, displayMode, windowSize);
     }
 

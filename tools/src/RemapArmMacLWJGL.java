@@ -26,7 +26,7 @@ public class RemapArmMacLWJGL {
         m("org/lwjgl/opengl/Display", "getDrawable", "()Lorg/lwjgl/opengl/Drawable;", "method2999");
         m("org/lwjgl/opengl/Display", "getPrivilegedBoolean", "(Ljava/lang/String;)Z", "method3044");
         m("org/lwjgl/opengl/Display", "isFullscreen", "()Z", "throw");
-        m("org/lwjgl/opengl/Display", "isResizable", "()Z", "method3021");
+        m("org/lwjgl/opengl/Display", "isResizable", "()Z", "method2994"); // method3021 is wasResized()
         m("org/lwjgl/opengl/Display", "isCreated", "()Z", "method3019");
         m("org/lwjgl/opengl/Display", "getDesktopDisplayMode", "()Lorg/lwjgl/opengl/DisplayMode;", "method3011");
         m("org/lwjgl/opengl/Display", "getParent", "()Ljava/awt/Canvas;", "while");

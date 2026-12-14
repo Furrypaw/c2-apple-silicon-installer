@@ -315,6 +315,7 @@ printf '%s\n' "$SCRIPT_DIR/tools/src/C2DisplaySettings.java" >> "$WORK_DIR/helpe
 find "$SCRIPT_DIR/tools/src/java8compat" -name '*.java' -print >> "$WORK_DIR/helper-sources.txt"
 printf '%s\n' "$SCRIPT_DIR/tools/src/java8stubs/zy_1113.java" >> "$WORK_DIR/helper-sources.txt"
 printf %s\\n "$SCRIPT_DIR/tools/src/C2HiDpi.java" >> "$WORK_DIR/helper-sources.txt"
+printf %s\\n "$SCRIPT_DIR/tools/src/C2WindowResize.java" >> "$WORK_DIR/helper-sources.txt"
 
 "$JAVAC_BIN" -source 1.8 -target 1.8 -cp "$GAME_DIR/cultris2.jar" \
   -d "$PATCHED_CLASSES" @"$WORK_DIR/helper-sources.txt"
@@ -353,7 +354,6 @@ cd "$GAME_DIR"
 
 set +e
 "$JAVA_BIN" \
-  -Dc2.disableWindowResize=true \
   -Dorg.lwjgl.opengl.Display.enableHighDPI=true \
   -Dapple.awt.application.name="Cultris II" \
   -Djava.library.path="$GAME_DIR/resources/libs-arm64" \
@@ -363,7 +363,8 @@ set -e
 if [ "$status" -ne 0 ]; then
   echo
   echo "Cultris II exited unexpectedly."
-  echo "Open C2 Settings.command to choose a fixed 16:9 startup window size, then start the game again."
+  echo "If it crashed while resizing the window, open C2 Settings.command, turn off"
+  echo "Display -> Resizable window, then start the game again."
 fi
 exit "$status"
 EOF
