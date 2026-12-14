@@ -207,6 +207,28 @@ install_bass_music_support() {
   fi
 }
 
+install_hidpi_support() {
+  local lib_arm="$1"
+  local java_home="$2"
+  local bridge_src="$TOOLS_DIR/native/c2_hidpi.m"
+
+  if ! command -v clang >/dev/null 2>&1; then
+    echo "Apple clang was not found, so Retina rendering support could not be built."
+    return 0
+  fi
+  if ! clang -dynamiclib -arch arm64 -O2 -mmacosx-version-min=11.0 -fobjc-arc \
+    -I"$java_home/include" \
+    -I"$java_home/include/darwin" \
+    -framework Cocoa -framework OpenGL \
+    "$bridge_src" \
+    -o "$lib_arm/libC2HiDpi.jnilib"; then
+    echo "Retina rendering support could not be built; the game will render at 1x."
+    rm -f "$lib_arm/libC2HiDpi.jnilib"
+    return 0
+  fi
+  codesign -s - "$lib_arm/libC2HiDpi.jnilib" >/dev/null 2>&1 || true
+}
+
 extract_class() {
   local class_path="$1"
   local out="$WORK_DIR/original-classes/$class_path.class"
@@ -412,6 +434,7 @@ if [ ! -f "$LIB_ARM/liblwjgl.jnilib" ] || [ ! -f "$LIB_ARM/openal.dylib" ]; then
   exit 1
 fi
 install_bass_music_support "$NEW_GAME_DIR" "$LIB_ARM" "$JAVA_HOME_DIR"
+install_hidpi_support "$LIB_ARM" "$JAVA_HOME_DIR"
 
 say "Reapplying Apple Silicon patches."
 PATCHER_CLASSES="$WORK_DIR/patcher-classes"
@@ -429,6 +452,8 @@ PATCHER_CP="$PATCHER_CLASSES:$CACHE_DIR/asm-9.7.1.jar:$CACHE_DIR/asm-commons-9.7
   "$TOOLS_DIR/src/PatchDisplayStartupSettings.java" \
   "$TOOLS_DIR/src/PatchMusicVolumeSettingHook.java" \
   "$TOOLS_DIR/src/PatchHardwareAddressFallback.java" \
+  "$TOOLS_DIR/src/PatchHiDpiViewport.java" \
+  "$TOOLS_DIR/src/PatchHiDpiMouse.java" \
   "$TOOLS_DIR/src/PatchLWJGLArmSupport.java" \
   "$TOOLS_DIR/src/RemapArmMacLWJGL.java"
 
@@ -458,6 +483,12 @@ patch_class PatchDisplayForceWindowed "org/lwjgl/opengl/Display"
   "$PATCHED_CLASSES/org/lwjgl/opengl/MacOSXDisplay.class" \
   "$PATCHED_CLASSES/org/lwjgl/opengl/MacOSXDisplay.class"
 patch_class PatchDisplayStartupSettings "FE_76"
+"$JAVA_BIN" -cp "$PATCHER_CP" PatchHiDpiViewport \
+  "$PATCHED_CLASSES/FE_76.class" \
+  "$PATCHED_CLASSES/FE_76.class"
+"$JAVA_BIN" -cp "$PATCHER_CP" PatchHiDpiMouse \
+  "$PATCHED_CLASSES/org/lwjgl/opengl/MacOSXNativeMouse.class" \
+  "$PATCHED_CLASSES/org/lwjgl/opengl/MacOSXNativeMouse.class"
 patch_class PatchMusicVolumeSettingHook "JB_129"
 patch_class PatchHardwareAddressFallback "bc_379"
 patch_class PatchClassVersion52 "zy_1113"
@@ -483,6 +514,7 @@ printf '%s\n' "$TOOLS_DIR/src/C2SettingsAppleSilicon.java" >> "$WORK_DIR/helper-
 printf '%s\n' "$TOOLS_DIR/src/C2DisplaySettings.java" >> "$WORK_DIR/helper-sources.txt"
 find "$TOOLS_DIR/src/java8compat" -name '*.java' -print >> "$WORK_DIR/helper-sources.txt"
 printf '%s\n' "$TOOLS_DIR/src/java8stubs/zy_1113.java" >> "$WORK_DIR/helper-sources.txt"
+printf %s\\n "$TOOLS_DIR/src/C2HiDpi.java" >> "$WORK_DIR/helper-sources.txt"
 
 "$JAVAC_BIN" -source 1.8 -target 1.8 -cp "$NEW_GAME_DIR/cultris2.jar" \
   -d "$PATCHED_CLASSES" @"$WORK_DIR/helper-sources.txt"
@@ -522,6 +554,7 @@ cd "$GAME_DIR"
 set +e
 "$JAVA_BIN" \
   -Dc2.disableWindowResize=true \
+  -Dorg.lwjgl.opengl.Display.enableHighDPI=true \
   -Dapple.awt.application.name="Cultris II" \
   -Djava.library.path="$GAME_DIR/resources/libs-arm64" \
   -jar "$GAME_DIR/cultris2.jar"
