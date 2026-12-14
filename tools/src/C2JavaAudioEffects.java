@@ -38,6 +38,15 @@ public final class C2JavaAudioEffects {
     private static final int[] LINE_BY_ORDINAL = {
             7, 8, 5, 6, 4, 14, 15, 16, 9, 10, 11, 12, 13, 1, 3, 2
     };
+    // Per-line base volume and category, mirroring the original UE_281 sound table.
+    // Lines 1-13 are SOUND_FX (FX volume setting), lines 14-16 are SOUND_SPEECH.
+    private static final float[] BASE_VOLUME_BY_LINE = {
+            1.0f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f, 0.5f, 0.3f,
+            1.0f, 0.35f, 0.2f, 1.0f, 0.75f, 1.0f, 1.0f, 1.0f
+    };
+    private static final int FIRST_SPEECH_LINE = 14;
+    private static volatile Method fxVolumeMethod;
+    private static volatile Method speechVolumeMethod;
     private static final Map<Object, Sound> SOUNDS = new ConcurrentHashMap<Object, Sound>();
     private static volatile boolean initialized;
 
@@ -50,6 +59,13 @@ public final class C2JavaAudioEffects {
         }
         initialized = true;
         int loaded = 0;
+        try {
+            Class<?> settings = Class.forName("JB_129");
+            fxVolumeMethod = settings.getMethod("method825");
+            speechVolumeMethod = settings.getMethod("method818");
+        } catch (Throwable t) {
+            System.out.println("[C2 patch] FX volume settings unavailable: " + t);
+        }
         try {
             String[] configured = readSoundList();
             Method valuesMethod = Class.forName("zg_1112").getMethod("values");
@@ -67,7 +83,7 @@ public final class C2JavaAudioEffects {
                 if (name == null || name.trim().length() == 0 || name.startsWith("disabled_")) {
                     continue;
                 }
-                Sound sound = loadSound(name);
+                Sound sound = loadSound(name, line);
                 if (sound != null) {
                     SOUNDS.put(value, sound);
                     loaded++;
@@ -87,7 +103,23 @@ public final class C2JavaAudioEffects {
         if (sound == null) {
             return;
         }
-        sound.play(volume);
+        float scaled = volume * BASE_VOLUME_BY_LINE[sound.line - 1] * categoryVolume(sound.line);
+        if (scaled <= 0.0f) {
+            return;
+        }
+        sound.play(scaled);
+    }
+
+    private static float categoryVolume(int line) {
+        Method method = line >= FIRST_SPEECH_LINE ? speechVolumeMethod : fxVolumeMethod;
+        if (method == null) {
+            return 1.0f;
+        }
+        try {
+            return ((Float) method.invoke(null)).floatValue();
+        } catch (Throwable t) {
+            return 1.0f;
+        }
     }
 
     public static synchronized void shutdown() {
@@ -122,7 +154,7 @@ public final class C2JavaAudioEffects {
         return lines.toArray(new String[lines.size()]);
     }
 
-    private static Sound loadSound(String configuredName) {
+    private static Sound loadSound(String configuredName, int line) {
         String name = configuredName.trim();
         String wavName = name.endsWith(".ogg") ? name.substring(0, name.length() - 4) + ".wav" : name;
         InputStream in = C2JavaAudioEffects.class.getResourceAsStream("/data/" + wavName);
@@ -134,7 +166,7 @@ public final class C2JavaAudioEffects {
             return null;
         }
         try {
-            return Sound.load(new BufferedInputStream(in));
+            return Sound.load(new BufferedInputStream(in), line);
         } catch (Throwable t) {
             System.out.println("[C2 patch] Could not load sound " + configuredName + ": " + t);
             return null;
@@ -166,13 +198,15 @@ public final class C2JavaAudioEffects {
     private static final class Sound {
         private static final int CLIP_COUNT = 4;
         private final Clip[] clips;
+        final int line;
         private int nextClip;
 
-        private Sound(Clip[] clips) {
+        private Sound(Clip[] clips, int line) {
             this.clips = clips;
+            this.line = line;
         }
 
-        static Sound load(InputStream in) throws Exception {
+        static Sound load(InputStream in, int line) throws Exception {
             AudioInputStream source = AudioSystem.getAudioInputStream(in);
             AudioFormat baseFormat = source.getFormat();
             AudioFormat decodedFormat = new AudioFormat(
@@ -193,7 +227,7 @@ public final class C2JavaAudioEffects {
                 clips[i] = AudioSystem.getClip();
                 clips[i].open(decodedFormat, data, 0, data.length);
             }
-            return new Sound(clips);
+            return new Sound(clips, line);
         }
 
         synchronized void play(float volume) {
@@ -218,7 +252,7 @@ public final class C2JavaAudioEffects {
                 return;
             }
             FloatControl control = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
-            float clamped = Math.max(0.01f, Math.min(1.0f, volume));
+            float clamped = Math.max(0.001f, Math.min(1.0f, volume));
             float gain = (float) (20.0d * Math.log10(clamped));
             gain = Math.max(control.getMinimum(), Math.min(control.getMaximum(), gain));
             control.setValue(gain);
