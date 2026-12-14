@@ -228,6 +228,7 @@ PATCHER_CP="$PATCHER_CLASSES:$CACHE_DIR/asm-9.7.1.jar:$CACHE_DIR/asm-commons-9.7
   "$SCRIPT_DIR/tools/src/PatchMacOSXDisplaySafeResizable.java" \
   "$SCRIPT_DIR/tools/src/PatchDisplayStartupSettings.java" \
   "$SCRIPT_DIR/tools/src/PatchMusicVolumeSettingHook.java" \
+  "$SCRIPT_DIR/tools/src/PatchHardwareAddressFallback.java" \
   "$SCRIPT_DIR/tools/src/PatchLWJGLArmSupport.java" \
   "$SCRIPT_DIR/tools/src/RemapArmMacLWJGL.java"
 
@@ -243,6 +244,7 @@ extract_class "org/lwjgl/opengl/Display"
 extract_class "FE_76"
 extract_class "JB_129"
 extract_class "zy_1113"
+extract_class "bc_379"
 
 patch_class PatchJavaAudioEffects "UE_281"
 patch_class PatchLWJGLArmSupport "org/lwjgl/E_681"
@@ -257,6 +259,7 @@ patch_class PatchDisplayForceWindowed "org/lwjgl/opengl/Display"
   "$PATCHED_CLASSES/org/lwjgl/opengl/MacOSXDisplay.class"
 patch_class PatchDisplayStartupSettings "FE_76"
 patch_class PatchMusicVolumeSettingHook "JB_129"
+patch_class PatchHardwareAddressFallback "bc_379"
 patch_class PatchClassVersion52 "zy_1113"
 
 if [ -f "$GAME_DIR/src/frontend/ColorPicker.java" ]; then
@@ -288,6 +291,7 @@ patch_class PatchClassVersion52 "zy_1113"
 "$JAVAC_BIN" -source 1.8 -target 1.8 -d "$PATCHED_CLASSES" \
   "$SCRIPT_DIR/tools/src/ReadBackgroundColor.java" \
   "$SCRIPT_DIR/tools/src/C2JavaAudioEffects.java" \
+  "$SCRIPT_DIR/tools/src/C2MacFallback.java" \
   "$SCRIPT_DIR/tools/src/C2BassMusic.java"
 
 "$JAR_BIN" uf "$GAME_DIR/cultris2.jar" -C "$PATCHED_CLASSES" .
