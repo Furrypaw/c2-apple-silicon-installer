@@ -240,7 +240,6 @@ extract_class "org/lwjgl/E_681"
 extract_class "org/lwjgl/Sys"
 extract_class "org/lwjgl/input/K_701"
 extract_class "org/lwjgl/opengl/Display"
-extract_class "org/lwjgl/opengl/MacOSXDisplay"
 extract_class "FE_76"
 extract_class "JB_129"
 extract_class "zy_1113"
@@ -250,7 +249,12 @@ patch_class PatchLWJGLArmSupport "org/lwjgl/E_681"
 patch_class PatchLWJGLArmSupport "org/lwjgl/Sys"
 patch_class PatchLWJGLArmSupport "org/lwjgl/input/K_701"
 patch_class PatchDisplayForceWindowed "org/lwjgl/opengl/Display"
-patch_class PatchMacOSXDisplaySafeResizable "org/lwjgl/opengl/MacOSXDisplay"
+# MacOSXDisplay must come from the remapped LWJGL 2.9.3 backend (written by
+# RemapArmMacLWJGL above), not the game jar: the jar's 2.8.5 class calls
+# MacOSXMouseEventQueue methods that no longer exist after the remap.
+"$JAVA_BIN" -cp "$PATCHER_CP" PatchMacOSXDisplaySafeResizable \
+  "$PATCHED_CLASSES/org/lwjgl/opengl/MacOSXDisplay.class" \
+  "$PATCHED_CLASSES/org/lwjgl/opengl/MacOSXDisplay.class"
 patch_class PatchDisplayStartupSettings "FE_76"
 patch_class PatchMusicVolumeSettingHook "JB_129"
 patch_class PatchClassVersion52 "zy_1113"
