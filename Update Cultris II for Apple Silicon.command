@@ -19,7 +19,7 @@ WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/c2-arm-update.XXXXXX")"
 C2_PATCH_URL="${C2_PATCH_URL:-https://github.com/shayklos/c2-patch/archive/refs/heads/stable.zip}"
 C2_PATCH_BRANCH_API_URL="${C2_PATCH_BRANCH_API_URL:-https://api.github.com/repos/shayklos/c2-patch/branches/stable}"
 C2_PATCH_BACKUP_URL="${C2_PATCH_BACKUP_URL:-https://data.catgc.com/c2-patch-stable%20%2821.06.26%29.zip}"
-INSTALLER_VERSION="v1.4.2"
+INSTALLER_VERSION="v1.5.0"
 INSTALLER_RELEASE_API_URL="${INSTALLER_RELEASE_API_URL:-https://api.github.com/repos/Furrypaw/c2-apple-silicon-installer/releases/latest}"
 ZULU_JDK_URL="${ZULU_JDK_URL:-https://cdn.azul.com/zulu/bin/zulu8.94.0.17-ca-jdk8.0.492-macosx_aarch64.zip}"
 ASM_URL="${ASM_URL:-https://repo1.maven.org/maven2/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar}"
@@ -119,6 +119,15 @@ prepare_installer_self_update() {
   ACTIVE_INSTALLER_VERSION="$(read_installer_version)"
   INSTALLER_UPDATE_AVAILABLE=0
 
+  # A downloaded updater can be newer than the installed tools even when
+  # the upstream game commit has not changed.
+  local installed_version_file="$INSTALL_ROOT/.c2-apple-silicon-installer/version"
+  if [ -d "$SCRIPT_DIR/tools/src" ]; then
+    if [ ! -f "$installed_version_file" ] || version_gt "$ACTIVE_INSTALLER_VERSION" "$(tr -d '[:space:]' < "$installed_version_file")"; then
+      INSTALLER_UPDATE_AVAILABLE=1
+    fi
+  fi
+
   if [ "${C2_SKIP_INSTALLER_UPDATE:-0}" = "1" ]; then
     echo "Installer self-update check skipped."
     return
@@ -143,7 +152,10 @@ prepare_installer_self_update() {
   download "$INSTALLER_REMOTE_ZIP_URL" "$release_zip"
   mkdir -p "$release_dir"
   unzip -q "$release_zip" -d "$release_dir"
-  release_root="$(find "$release_dir" -maxdepth 2 -type d -name c2-apple-silicon-installer | head -n 1)"
+  release_root="$release_dir/c2-apple-silicon-installer-$INSTALLER_REMOTE_TAG"
+  if [ ! -d "$release_root" ]; then
+    release_root="$(find "$release_dir" -maxdepth 2 -type d -name c2-apple-silicon-installer | head -n 1)"
+  fi
   if [ -z "$release_root" ] || [ ! -d "$release_root/tools/src" ] \
       || [ ! -f "$release_root/Update Cultris II for Apple Silicon.command" ]; then
     echo "Downloaded installer release did not contain the expected tools. Continuing with local tools."
@@ -694,7 +706,7 @@ rm -rf "$SUPPORT_INSTALL_DIR"
 mkdir -p "$SUPPORT_INSTALL_DIR"
 cp -R "$TOOLS_STAGING_DIR/tools" "$SUPPORT_INSTALL_DIR/tools"
 printf '%s\n' "$ACTIVE_INSTALLER_VERSION" > "$SUPPORT_INSTALL_DIR/version"
-if [ -f "$ACTIVE_UPDATER_SCRIPT" ]; then
+if [ -f "$ACTIVE_UPDATER_SCRIPT" ] && [ ! "$ACTIVE_UPDATER_SCRIPT" -ef "$INSTALL_ROOT/Update Cultris II.command" ]; then
   cp "$ACTIVE_UPDATER_SCRIPT" "$INSTALL_ROOT/Update Cultris II.command"
 fi
 chmod +x \

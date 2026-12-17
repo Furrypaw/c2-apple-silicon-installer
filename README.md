@@ -87,6 +87,8 @@ C2_PATCH_BACKUP_URL="https://example.com/c2-patch-stable.zip" ./Install\ Cultris
 
 ## Updating
 
+**Upgrading from v1.4.4 or earlier:** Quit the game, download the latest installer ZIP and unzip it. Run `Update Cultris II for Apple Silicon.command` **from the unzipped folder** once. Older installed updaters may miss this release. The updater defaults to `~/Desktop/C2` and keeps your settings and replays.
+
 After installing, double-click:
 
 `Desktop/C2/Update Cultris II.command`
