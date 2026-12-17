@@ -33,6 +33,7 @@ class c2settings {
     private static final String F_DISPLAY_FULLSCREEN = DIR + "display-fullscreen.txt";
     private static final String F_DISPLAY_WINDOW_SIZE = DIR + "display-window-size.txt";
     private static final String F_DISABLE_WINDOW_RESIZE = DIR + "disable-window-resize.txt";
+    private static final String F_DISPLAY_HIDPI     = DIR + "display-hidpi.txt";
     private static final String F_ENEMY_SOUND       = DIR + "od-enable-enemy-sounds.txt";
     private static final String F_SOUND_LIST        = DIR + "UE-oggfiles.txt";
     private static final String F_MUSIC_ENABLED     = DIR + "music-enabled.txt";
@@ -60,7 +61,7 @@ class c2settings {
         "Godlike"
     };
     // ----------------------------------------------------------------------------
-    private JToggleButton tbAnim, tbBlur, tbFullscreen, tbMusic, tbEnemySound, tbComboHelper, tbExplicitTimer;
+    private JToggleButton tbAnim, tbBlur, tbFullscreen, tbHiDpi, tbResizable, tbMusic, tbEnemySound, tbComboHelper, tbExplicitTimer;
     private JToggleButton tbConsoleGeneral, tbConsoleChat;
     private JToggleButton tbReplayOn;
     private JToggleButton[] tbSounds;
@@ -133,6 +134,10 @@ class c2settings {
 
         p.add(sectionHeader("Window"));
         tbFullscreen = addToggleRow(p, "Fullscreen", "Start Cultris II in fullscreen");
+        tbHiDpi = addToggleRow(p, "Retina resolution",
+            "Render at the full pixel resolution of Retina displays (sharper, slightly more GPU work)");
+        tbResizable = addToggleRow(p, "Resizable window",
+            "Experimental: allow resizing the game window with the mouse. Turn off if the game crashes while resizing.");
         addWindowSizeRow(p);
 
         p.add(sectionHeader("Rendering"));
@@ -258,6 +263,8 @@ class c2settings {
     private void loadAll() {
         // Display
         setToggle(tbFullscreen, readBool(F_DISPLAY_FULLSCREEN, false));
+        setToggle(tbHiDpi, readBool(F_DISPLAY_HIDPI, false));
+        setToggle(tbResizable, !readBool(F_DISABLE_WINDOW_RESIZE, true));
         setWindowWidth(readInt(F_DISPLAY_WINDOW_SIZE, 0));
         setToggle(tbAnim, readBool(F_ANIM_TOGGLE, false));
         setToggle(tbBlur, readBool(F_BLUR_TOGGLE, false));
@@ -323,7 +330,8 @@ class c2settings {
             writeFile(F_FPS,          spFps.getValue().toString());
             writeFile(F_HZ,           spHz.getValue().toString());
             writeFile(F_DISPLAY_FULLSCREEN, tbFullscreen.isSelected() ? "1" : "0");
-            writeFile(F_DISABLE_WINDOW_RESIZE, "1");
+            writeFile(F_DISPLAY_HIDPI, tbHiDpi.isSelected() ? "1" : "0");
+            writeFile(F_DISABLE_WINDOW_RESIZE, tbResizable.isSelected() ? "0" : "1");
             writeFile(F_DISPLAY_WINDOW_SIZE, Integer.toString(windowWidthValue()));
             writeFile(F_BACKGROUND_COLOR,
                 spBgRed.getValue() + ", " + spBgGreen.getValue() + ", " + spBgBlue.getValue());

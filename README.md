@@ -53,9 +53,15 @@ It does not include the Cultris II game jar or Java runtime in this repository. 
 
 Use `C2 Settings.command` to change common options without editing text files.
 
-## Resize Warning
+## Window Size and Resizing
 
-Live window resizing is disabled on Apple Silicon for stability. Cultris II uses old LWJGL 2 OpenGL code, and macOS now runs OpenGL through Apple's Metal-backed compatibility layer; the LWJGL 2 resize path can crash the client. To change size, open `C2 Settings.command`, enter a fixed 16:9 startup window size, save, and restart the game.
+By default the game window has a fixed size: open `C2 Settings.command`, enter a 16:9 startup window size, save, and restart the game.
+
+Resizing the window with the mouse is experimental. To try it, turn on **Display -> Resizable window** in `C2 Settings.command` and restart the game. Cultris II uses old LWJGL 2 OpenGL code on top of Apple's Metal-backed OpenGL layer; if the game crashes while resizing, turn the setting off again.
+
+A resizable window always keeps a 16:9 shape.
+
+**Display -> Retina resolution** renders at the full pixel resolution of Retina displays (off by default).
 
 ## Where the Game Comes From
 

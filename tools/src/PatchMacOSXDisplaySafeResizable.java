@@ -4,66 +4,39 @@ import java.nio.file.Paths;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
+/**
+ * Window resizing for the remapped LWJGL 2.9.3 MacOSXDisplay.
+ *
+ * - createWindow (method4708): the "resizable" flag (local 7) goes through
+ *   C2WindowResize.allow, so the window is created resizable only when the
+ *   user enabled it. Creating the window runs on the AppKit main thread.
+ * - setResizable (method4721) becomes a no-op: its native side calls
+ *   -[NSWindow setStyleMask:] from the game thread, which current macOS
+ *   rejects (crash). Resizability is decided once, at window creation.
+ */
 public class PatchMacOSXDisplaySafeResizable {
     public static void main(String[] args) throws Exception {
         Path in = Paths.get(args[0]);
         Path out = Paths.get(args[1]);
         ClassReader cr = new ClassReader(Files.readAllBytes(in));
-        ClassWriter cw = new ClassWriter(cr, ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
-            @Override
-            protected String getCommonSuperClass(String type1, String type2) {
-                return "java/lang/Object";
-            }
-        };
+        ClassWriter cw = new ClassWriter(cr, ClassWriter.COMPUTE_MAXS);
+        final int[] counts = new int[2];
         ClassVisitor cv = new ClassVisitor(Opcodes.ASM9, cw) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
                 if (name.equals("method4708") && desc.equals("(Lorg/lwjgl/opengl/C_724;Lorg/lwjgl/opengl/DisplayMode;Ljava/awt/Canvas;II)V")) {
                     MethodVisitor mv = super.visitMethod(access, name, desc, signature, exceptions);
                     return new MethodVisitor(Opcodes.ASM9, mv) {
-                        private boolean skippingOldPropertyCheck;
-
-                        @Override
-                        public void visitLdcInsn(Object value) {
-                            if ("c2.disableWindowResize".equals(value)) {
-                                super.visitInsn(Opcodes.ICONST_0);
-                                skippingOldPropertyCheck = true;
-                                return;
-                            }
-                            super.visitLdcInsn(value);
-                        }
-
                         @Override
                         public void visitVarInsn(int opcode, int var) {
-                            if (skippingOldPropertyCheck) {
-                                if (opcode == Opcodes.ILOAD && var == 8) {
-                                    skippingOldPropertyCheck = false;
-                                    super.visitVarInsn(opcode, var);
-                                }
-                                return;
-                            }
-                            if (opcode == Opcodes.ILOAD && var == 7) {
-                                super.visitInsn(Opcodes.ICONST_0);
-                                return;
-                            }
                             super.visitVarInsn(opcode, var);
-                        }
-
-                        @Override public void visitInsn(int opcode) {
-                            if (!skippingOldPropertyCheck) super.visitInsn(opcode);
-                        }
-                        @Override public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
-                            if (!skippingOldPropertyCheck) super.visitMethodInsn(opcode, owner, name, desc, itf);
-                        }
-                        @Override public void visitJumpInsn(int opcode, Label label) {
-                            if (!skippingOldPropertyCheck) super.visitJumpInsn(opcode, label);
-                        }
-                        @Override public void visitLabel(Label label) {
-                            if (!skippingOldPropertyCheck) super.visitLabel(label);
+                            if (opcode == Opcodes.ILOAD && var == 7) {
+                                super.visitMethodInsn(Opcodes.INVOKESTATIC, "C2WindowResize", "allow", "(Z)Z", false);
+                                counts[0]++;
+                            }
                         }
                     };
                 }
@@ -73,12 +46,18 @@ public class PatchMacOSXDisplaySafeResizable {
                     mv.visitInsn(Opcodes.RETURN);
                     mv.visitMaxs(0, 0);
                     mv.visitEnd();
+                    counts[1]++;
                     return null;
                 }
                 return super.visitMethod(access, name, desc, signature, exceptions);
             }
         };
-        cr.accept(cv, ClassReader.EXPAND_FRAMES);
+        cr.accept(cv, 0);
+        if (counts[0] == 0 || counts[1] == 0) {
+            throw new IllegalStateException("PatchMacOSXDisplaySafeResizable: expected code not found in " + in
+                    + " (resizable loads=" + counts[0] + ", setResizable=" + counts[1] + ")");
+        }
+        System.out.println("PatchMacOSXDisplaySafeResizable: resizable loads=" + counts[0]);
         Files.createDirectories(out.getParent());
         Files.write(out, cw.toByteArray());
     }
